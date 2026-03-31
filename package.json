@@ -1,0 +1,53 @@
+{
+  "name": "vue-comment-box",
+  "version": "0.1.0",
+  "description": "A Vue 3 comment component based on Element Plus",
+  "type": "module",
+  "main": "./dist/vue-comment-box.umd.cjs",
+  "module": "./dist/vue-comment-box.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/vue-comment-box.js",
+      "require": "./dist/vue-comment-box.umd.cjs",
+      "types": "./dist/index.d.ts"
+    },
+    "./dist/style.css": "./dist/style.css"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "build:lib": "vite build --mode lib",
+    "build:standalone": "vite build --mode standalone",
+    "build:all": "yarn build:lib && yarn build:standalone",
+    "preview": "vite preview"
+  },
+  "peerDependencies": {
+    "@element-plus/icons-vue": "^2.3.0",
+    "element-plus": "^2.5.0",
+    "vue": "^3.4.0"
+  },
+  "devDependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "@vitejs/plugin-vue": "^5.0.0",
+    "element-plus": "^2.5.0",
+    "terser": "^5.46.1",
+    "typescript": "^5.3.0",
+    "vite": "^5.0.0",
+    "vite-plugin-dts": "^4.5.4",
+    "vite-plugin-vue-devtools": "^8.1.1",
+    "vue": "^3.4.0",
+    "vue-tsc": "^1.8.0"
+  },
+  "keywords": [
+    "vue3",
+    "comment",
+    "component",
+    "element-plus"
+  ],
+  "license": "MIT"
+}

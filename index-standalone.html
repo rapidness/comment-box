@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vue3 + Element Plus 留言框组件</title>
+  </head>
+  <body>
+    <div id="comment-box"></div>
+    <script>
+      window.commentBoxConfig = {
+        el: "#comment-box",
+        api: {
+          getComments: "/api/comments",
+          postComment: "/api/comments",
+          replyComment: "/api/comments",
+          toggleLike: "/api/comments",
+          deleteComment: "/api/comments",
+        },
+      };
+    </script>
+    <script src="dist/comment-box.standalone.umd.cjs"></script>
+  </body>
+</html>

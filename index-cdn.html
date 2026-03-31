@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vue3 + Element Plus 留言框组件</title>
+  <!-- Vue 3 -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <!-- Element Plus -->
+  <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+  <script src="https://unpkg.com/element-plus"></script>
+  <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f7fa;
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .title {
+      text-align: center;
+      font-size: 28px;
+      color: #303133;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #909399;
+      margin-bottom: 32px;
+    }
+    .comment-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid #ebeef5;
+    }
+    .features {
+      margin-top: 40px;
+    }
+    .features h2 {
+      text-align: center;
+      margin-bottom: 24px;
+      color: #303133;
+    }
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    @media (max-width: 768px) {
+      .feature-grid { grid-template-columns: 1fr; }
+    }
+    .feature-card {
+      background: #fff;
+      padding: 24px;
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    }
+    .feature-icon {
+      color: #409eff;
+      font-size: 32px;
+      margin-bottom: 12px;
+    }
+    .feature-card h3 {
+      font-size: 16px;
+      color: #303133;
+      margin-bottom: 8px;
+    }
+    .feature-card p {
+      font-size: 14px;
+      color: #606266;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="container">
+      <h1 class="title">Vue3 + Element Plus 留言框组件</h1>
+      <p class="subtitle">支持大数据量、分页加载、回复功能</p>
+
+      <div class="comment-card">
+        <div class="card-header">
+          <span style="font-weight: 500;">留言板</span>
+          <el-tag type="info">{{ formatNumber(total) }} 条评论</el-tag>
+        </div>
+        <comment-list @update-total="total = $event" />
+      </div>
+
+      <div class="features">
+        <h2>功能特性</h2>
+        <div class="feature-grid">
+          <div class="feature-card" v-for="f in features" :key="f.title">
+            <el-icon class="feature-icon"><component :is="f.icon" /></el-icon>
+            <h3>{{ f.title }}</h3>
+            <p>{{ f.desc }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="text/x-template" id="comment-input-template">
+    <div style="background: #fff; border-radius: 8px; padding: 16px; border: 1px solid #e4e7ed;">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+        <el-avatar :size="40" :src="currentUser.avatar" />
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-weight: 500; color: #303133;">{{ currentUser.name }}</span>
+          <span v-if="replyToUser" style="font-size: 12px; color: #909399;">
+            回复 <span style="color: #409eff;">@{{ replyToUser.name }}</span>
+          </span>
+        </div>
+      </div>
+      <div style="margin-bottom: 12px;">
+        <el-input
+          v-model="content"
+          type="textarea"
+          :rows="3"
+          :placeholder="placeholder"
+          maxlength="500"
+          show-word-limit
+          resize="none"
+        />
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; gap: 8px;">
+          <el-button text @click="showEmoji = !showEmoji">
+            <el-icon><emoji /></el-icon>
+          </el-button>
+          <el-button text>
+            <el-icon><picture /></el-icon>
+          </el-button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="font-size: 12px; color: #909399;">Ctrl + Enter 快速发送</span>
+          <el-button type="primary" :disabled="!content.trim() || loading" :loading="loading" @click="submit">
+            {{ submitText }}
+          </el-button>
+          <el-button v-if="showCancel" @click="cancel">取消</el-button>
+        </div>
+      </div>
+      <div v-if="showEmoji" style="margin-top: 12px; padding: 12px; background: #f5f7fa; border-radius: 8px;">
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; max-height: 150px; overflow-y: auto;">
+          <span v-for="emoji in emojis" :key="emoji" style="cursor: pointer; font-size: 20px; padding: 4px;" @click="insertEmoji(emoji)">
+            {{ emoji }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </script>
+
+  <script type="text/x-template" id="comment-item-template">
+    <div style="padding: 16px 0; border-bottom: 1px solid #ebeef5;">
+      <div style="display: flex; gap: 12px;">
+        <el-avatar :size="40" :src="comment.author.avatar" />
+        <div style="flex: 1; min-width: 0;">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+            <span style="font-weight: 500; color: #303133;">{{ comment.author.name }}</span>
+            <span v-if="comment.replyToUser" style="font-size: 13px; color: #606266;">
+              回复 <span style="color: #409eff;">@{{ comment.replyToUser.name }}</span>
+            </span>
+            <el-tooltip :content="formatAbsoluteTime(comment.createTime)" placement="top">
+              <span style="font-size: 12px; color: #909399;">{{ formatRelativeTime(comment.createTime) }}</span>
+            </el-tooltip>
+          </div>
+          <div style="color: #606266; line-height: 1.6; word-break: break-all; margin-bottom: 8px;">
+            {{ comment.content }}
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <el-button text size="small" :type="comment.isLiked ? 'primary' : 'default'" @click="like">
+              <el-icon><thumb /></el-icon>
+              <span>{{ comment.likes || '点赞' }}</span>
+            </el-button>
+            <el-button text size="small" @click="reply">
+              <el-icon><chat-dot-round /></el-icon>
+              <span>回复</span>
+            </el-button>
+            <el-dropdown v-if="comment.author.id === 'current'" @command="handleCommand">
+              <el-button text size="small">
+                <el-icon><more /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="delete" style="color: #f56c6c;">
+                    <el-icon><delete /></el-icon> 删除
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="showReplyInput" style="margin-top: 12px; margin-left: 52px;">
+        <comment-input
+          :reply-to-user="comment.author"
+          submit-text="回复"
+          show-cancel
+          :loading="replyLoading"
+          @submit="submitReply"
+          @cancel="showReplyInput = false"
+        />
+      </div>
+
+      <div v-if="comment.replies && comment.replies.length > 0" style="margin-top: 12px; margin-left: 52px; padding-left: 16px; border-left: 2px solid #e4e7ed;">
+        <comment-item
+          v-for="reply in comment.replies"
+          :key="reply.id"
+          :comment="reply"
+          @like="emit('like', $event)"
+          @reply="emit('reply', $event)"
+          @delete="emit('delete', $event)"
+        />
+      </div>
+    </div>
+  </script>
+
+  <script type="text/x-template" id="comment-list-template">
+    <div style="padding: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #ebeef5;">
+        <span style="font-size: 16px; font-weight: 500; color: #303133;">评论 {{ total }}</span>
+        <el-radio-group v-model="sortBy" size="small">
+          <el-radio-button label="newest">最新</el-radio-button>
+          <el-radio-button label="hottest">最热</el-radio-button>
+        </el-radio-group>
+      </div>
+
+      <div style="margin-bottom: 20px;">
+        <comment-input :loading="posting" @submit="postComment" />
+      </div>
+
+      <div ref="listRef" style="max-height: 600px; overflow-y: auto;" @scroll="handleScroll">
+        <comment-item
+          v-for="comment in displayComments"
+          :key="comment.id"
+          :comment="comment"
+          @like="handleLike"
+          @reply="handleReply"
+          @delete="handleDelete"
+        />
+
+        <div v-if="loading" style="padding: 20px 0;">
+          <el-skeleton :rows="3" animated />
+        </div>
+
+        <el-empty v-else-if="displayComments.length === 0" description="暂无评论，来发表第一条评论吧" />
+
+        <div v-else-if="hasMore" style="text-align: center; padding: 20px 0;">
+          <el-button text :loading="loadingMore" @click="loadMore">加载更多</el-button>
+        </div>
+
+        <div v-else-if="displayComments.length > 0" style="text-align: center; padding: 20px 0; color: #909399; font-size: 14px;">
+          没有更多评论了
+        </div>
+      </div>
+    </div>
+  </script>
+
+  <script>
+    const { createApp, ref, computed, onMounted } = Vue;
+    const { ElMessage, ElMessageBox } = ElementPlus;
+
+    // 模拟用户
+    const mockUsers = [
+      { id: '1', name: '小明', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=1' },
+      { id: '2', name: '小红', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=2' },
+      { id: '3', name: '张三', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=3' },
+      { id: '4', name: '李四', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=4' },
+      { id: '5', name: '王五', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=5' },
+    ];
+
+    const commentTemplates = [
+      '这个设计真的很棒！简洁又实用 👍',
+      '感谢分享，学到了很多',
+      '写得很好，期待更多内容',
+      '这个组件可以复用吗？',
+      '代码结构很清晰，学习了',
+      '请问支持 TypeScript 吗？',
+      '界面设计很美观，用户体验不错',
+      '性能优化做得很好，大数据量也不卡顿',
+    ];
+
+    // 生成评论
+    function generateComment(id, isReply = false) {
+      const user = mockUsers[Math.floor(Math.random() * mockUsers.length)];
+      const template = commentTemplates[Math.floor(Math.random() * commentTemplates.length)];
+      const date = new Date();
+      date.setMinutes(date.getMinutes() - Math.floor(Math.random() * 60 * 24 * 30));
+
+      return {
+        id: `comment-${id}`,
+        content: template,
+        author: user,
+        createTime: date.toISOString(),
+        likes: Math.floor(Math.random() * 100),
+        isLiked: false,
+        replies: [],
+        ...(isReply && {
+          replyTo: `comment-${Math.floor(Math.random() * id)}`,
+          replyToUser: mockUsers[Math.floor(Math.random() * mockUsers.length)]
+        })
+      };
+    }
+
+    // 时间格式化
+    function formatRelativeTime(time) {
+      const date = new Date(time);
+      const now = new Date();
+      const diff = now - date;
+      const minute = 60 * 1000;
+      const hour = 60 * minute;
+      const day = 24 * hour;
+
+      if (diff < minute) return '刚刚';
+      if (diff < hour) return `${Math.floor(diff / minute)}分钟前`;
+      if (diff < day) return `${Math.floor(diff / hour)}小时前`;
+      if (diff < 2 * day) return '昨天';
+      return date.toLocaleDateString('zh-CN');
+    }
+
+    function formatAbsoluteTime(time) {
+      return new Date(time).toLocaleString('zh-CN');
+    }
+
+    // CommentInput 组件
+    const CommentInput = {
+      template: '#comment-input-template',
+      props: {
+        placeholder: { type: String, default: '写下你的评论...' },
+        submitText: { type: String, default: '发表评论' },
+        showCancel: { type: Boolean, default: false },
+        replyToUser: { type: Object, default: null },
+        loading: { type: Boolean, default: false }
+      },
+      emits: ['submit', 'cancel'],
+      setup(props, { emit }) {
+        const content = ref('');
+        const showEmoji = ref(false);
+        const currentUser = { id: 'current', name: '我', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=current' };
+        const emojis = ['😀','😃','😄','😁','😅','😂','🤣','😊','😇','🙂','😉','😌','😍','🥰','😘','👍','👎','👏','🙌','💪','❤️','🎉','🔥','✨','💯'];
+
+        const insertEmoji = (emoji) => {
+          content.value += emoji;
+          showEmoji.value = false;
+        };
+
+        const submit = () => {
+          const trimmed = content.value.trim();
+          if (!trimmed || props.loading) return;
+          emit('submit', trimmed);
+          content.value = '';
+          showEmoji.value = false;
+        };
+
+        const cancel = () => {
+          content.value = '';
+          showEmoji.value = false;
+          emit('cancel');
+        };
+
+        return { content, showEmoji, currentUser, emojis, insertEmoji, submit, cancel };
+      }
+    };
+
+    // CommentItem 组件
+    const CommentItem = {
+      template: '#comment-item-template',
+      components: { CommentInput },
+      props: {
+        comment: { type: Object, required: true }
+      },
+      emits: ['like', 'reply', 'delete'],
+      setup(props, { emit }) {
+        const showReplyInput = ref(false);
+        const replyLoading = ref(false);
+
+        const like = () => emit('like', props.comment.id);
+        const reply = () => showReplyInput.value = !showReplyInput.value;
+
+        const submitReply = (content) => {
+          replyLoading.value = true;
+          setTimeout(() => {
+            emit('reply', { parentId: props.comment.id, content });
+            showReplyInput.value = false;
+            replyLoading.value = false;
+          }, 300);
+        };
+
+        const handleCommand = (cmd) => {
+          if (cmd === 'delete') emit('delete', props.comment.id);
+        };
+
+        return {
+          showReplyInput, replyLoading,
+          like, reply, submitReply, handleCommand,
+          formatRelativeTime, formatAbsoluteTime,
+          emit
+        };
+      }
+    };
+
+    // CommentList 组件
+    const CommentList = {
+      template: '#comment-list-template',
+      components: { CommentInput, CommentItem },
+      emits: ['update-total'],
+      setup(props, { emit }) {
+        const comments = ref([]);
+        const total = ref(0);
+        const page = ref(1);
+        const pageSize = 20;
+        const loading = ref(false);
+        const loadingMore = ref(false);
+        const posting = ref(false);
+        const hasMore = ref(true);
+        const sortBy = ref('newest');
+        const listRef = ref(null);
+
+        const displayComments = computed(() => {
+          if (sortBy.value === 'hottest') {
+            return [...comments.value].sort((a, b) => b.likes - a.likes);
+          }
+          return comments.value;
+        });
+
+        // 加载评论
+        const loadComments = async (isLoadMore = false) => {
+          if (loading.value || loadingMore.value) return;
+
+          if (isLoadMore) {
+            loadingMore.value = true;
+          } else {
+            loading.value = true;
+            page.value = 1;
+          }
+
+          await new Promise(r => setTimeout(r, 300));
+
+          const newComments = [];
+          const start = (page.value - 1) * pageSize;
+          for (let i = 0; i < pageSize; i++) {
+            const comment = generateComment(start + i);
+            if (Math.random() > 0.7) {
+              for (let j = 0; j < Math.floor(Math.random() * 3) + 1; j++) {
+                const reply = generateComment((start + i) * 100 + j, true);
+                reply.replyTo = comment.id;
+                reply.replyToUser = comment.author;
+                comment.replies.push(reply);
+              }
+            }
+            newComments.push(comment);
+          }
+
+          if (isLoadMore) {
+            comments.value.push(...newComments);
+          } else {
+            comments.value = newComments;
+          }
+
+          total.value = 10000;
+          hasMore.value = page.value < 50;
+          page.value++;
+          loading.value = false;
+          loadingMore.value = false;
+          emit('update-total', total.value);
+        };
+
+        const loadMore = () => loadComments(true);
+
+        const handleScroll = () => {
+          const el = listRef.value;
+          if (!el) return;
+          const bottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+          if (bottom < 100 && hasMore.value && !loadingMore.value) {
+            loadMore();
+          }
+        };
+
+        const postComment = async (content) => {
+          posting.value = true;
+          await new Promise(r => setTimeout(r, 300));
+          const newComment = {
+            id: `comment-${Date.now()}`,
+            content,
+            author: { id: 'current', name: '我', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=current' },
+            createTime: new Date().toISOString(),
+            likes: 0,
+            isLiked: false,
+            replies: []
+          };
+          comments.value.unshift(newComment);
+          total.value++;
+          posting.value = false;
+          ElMessage.success('评论成功');
+        };
+
+        const handleReply = (data) => {
+          const comment = comments.value.find(c => c.id === data.parentId);
+          if (comment) {
+            const reply = {
+              id: `reply-${Date.now()}`,
+              content: data.content,
+              author: { id: 'current', name: '我', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=current' },
+              createTime: new Date().toISOString(),
+              likes: 0,
+              isLiked: false,
+              replies: [],
+              replyTo: data.parentId,
+              replyToUser: comment.author
+            };
+            comment.replies.push(reply);
+            ElMessage.success('回复成功');
+          }
+        };
+
+        const handleLike = (commentId) => {
+          const updateLike = (list) => {
+            for (const item of list) {
+              if (item.id === commentId) {
+                item.isLiked = !item.isLiked;
+                item.likes += item.isLiked ? 1 : -1;
+                return true;
+              }
+              if (item.replies.length && updateLike(item.replies)) return true;
+            }
+            return false;
+          };
+          updateLike(comments.value);
+        };
+
+        const handleDelete = async (commentId) => {
+          try {
+            await ElMessageBox.confirm('确定要删除这条评论吗？', '提示', {
+              confirmButtonText: '确定',
+              cancelButtonText: '取消',
+              type: 'warning'
+            });
+            const remove = (list) => {
+              const idx = list.findIndex(item => item.id === commentId);
+              if (idx > -1) { list.splice(idx, 1); return true; }
+              for (const item of list) {
+                if (item.replies.length && remove(item.replies)) return true;
+              }
+              return false;
+            };
+            if (remove(comments.value)) {
+              total.value--;
+              ElMessage.success('删除成功');
+            }
+          } catch (e) {}
+        };
+
+        onMounted(() => loadComments());
+
+        return {
+          comments, total, loading, loadingMore, posting, hasMore, sortBy, listRef,
+          displayComments, loadMore, handleScroll, postComment, handleReply, handleLike, handleDelete
+        };
+      }
+    };
+
+    // 主应用
+    createApp({
+      components: { CommentList },
+      setup() {
+        const total = ref(0);
+        const formatNumber = (num) => {
+          if (num >= 10000) return (num / 10000).toFixed(1) + 'w';
+          if (num >= 1000) return (num / 1000).toFixed(1) + 'k';
+          return num.toString();
+        };
+
+        const features = [
+          { icon: 'ChatLineRound', title: '评论 & 回复', desc: '支持发表评论和回复他人评论，层级清晰' },
+          { icon: 'DataLine', title: '大数据量支持', desc: '虚拟滚动 + 分页加载，轻松处理万级数据' },
+          { icon: 'Refresh', title: '滚动加载', desc: '触底自动加载更多，流畅的用户体验' },
+          { icon: 'Thumb', title: '点赞功能', desc: '支持点赞/取消点赞，实时更新点赞数' },
+          { icon: 'Message', title: '表情支持', desc: '内置表情选择器，丰富评论内容' },
+          { icon: 'Delete', title: '删除评论', desc: '支持删除自己的评论，操作便捷' }
+        ];
+
+        return { total, formatNumber, features };
+      }
+    }).use(ElementPlus).mount('#app');
+  </script>
+</body>
+</html>
